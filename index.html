@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>インターバル</title>
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="インターバル">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root {
+    --work: #0F6E56;
+    --rest: #854F0B;
+    --work-dot: #1D9E75;
+    --rest-dot: #EF9F27;
+    --done: #1f1f1f;
+    --muted: rgba(255, 255, 255, 0.6);
+    --line: rgba(255, 255, 255, 0.28);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #000;
+    color: #fff;
+    font-family: ui-rounded, -apple-system, system-ui, "Hiragino Sans", sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    overflow: hidden;
+    transition: background-color 0.25s ease;
+  }
+  body.work { background: var(--work); }
+  body.rest { background: var(--rest); }
+  body.done { background: var(--done); }
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+  button:focus-visible, .chip:focus-within { outline: 2px solid #fff; outline-offset: 3px; }
+  svg { display: block; }
+
+  .screen {
+    position: fixed;
+    inset: 0;
+    padding: max(16px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+             max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  [hidden] { display: none !important; }
+
+  /* 設定画面 */
+  #setup { justify-content: space-between; }
+  .counter { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .label { font-size: 15px; color: var(--muted); }
+  .counter-row { display: flex; align-items: center; gap: 16px; }
+  .step {
+    width: 56px; height: 56px; border-radius: 50%;
+    border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center;
+    flex: none;
+  }
+  .step:active { background: rgba(255, 255, 255, 0.12); }
+  #rounds {
+    font-size: min(36vw, 30vh, 180px);
+    font-weight: 500;
+    line-height: 1.05;
+    min-width: 1.2em;
+    text-align: center;
+  }
+  .options { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 24px 0; }
+  .chips { display: flex; gap: 10px; }
+  .chip {
+    position: relative;
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 15px;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+  }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; }
+  .chip select {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    opacity: 0;
+    font-size: 16px; /* iOS の拡大を防ぐ */
+    cursor: pointer;
+  }
+  .total { font-size: 13px; color: var(--muted); }
+  .start {
+    width: 100%; max-width: 280px; height: 60px;
+    border-radius: 999px;
+    background: var(--work-dot);
+    font-size: 20px; font-weight: 500;
+    flex: none;
+  }
+  .start:active { filter: brightness(0.9); }
+
+  /* 実行画面 */
+  #run { justify-content: space-between; }
+  .phase { font-size: 22px; font-weight: 500; padding-top: 16px; }
+  .middle { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #seconds {
+    --n: 2;
+    font-size: min(62vw, calc(88vw / (var(--n) * 0.62)), 50vh);
+    font-weight: 500;
+    line-height: 1;
+    transition: opacity 0.2s;
+  }
+  body.paused #seconds { opacity: 0.45; }
+  .round { font-size: 20px; opacity: 0.8; }
+  .controls { display: flex; gap: 40px; padding-bottom: 8px; }
+  .round-btn {
+    width: 72px; height: 72px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .round-btn:active { background: rgba(255, 255, 255, 0.32); }
+
+  /* 完了画面 */
+  #done { justify-content: center; gap: 12px; cursor: pointer; }
+  #done h1 { font-size: 48px; font-weight: 500; }
+  #done .summary { font-size: 20px; opacity: 0.7; }
+  #done .hint { font-size: 13px; opacity: 0.5; margin-top: 24px; }
+
+  /* 中止の確認 */
+  #confirm {
+    position: fixed; inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex; align-items: flex-end; justify-content: center;
+    padding: 16px max(16px, env(safe-area-inset-bottom));
+    z-index: 10;
+  }
+  .sheet { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 8px; }
+  .sheet > div { background: #2c2c2e; border-radius: 14px; overflow: hidden; }
+  .sheet p { font-size: 13px; color: var(--muted); text-align: center; padding: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+  .sheet button { width: 100%; height: 56px; font-size: 18px; }
+  .sheet .danger { color: #ff453a; }
+  .sheet .cancel { background: #2c2c2e; border-radius: 14px; font-weight: 600; }
+
+  /* 横向き */
+  @media (orientation: landscape) {
+    #setup { flex-direction: row; justify-content: space-around; }
+    #setup .counter { flex: 1; }
+    #rounds { font-size: min(42vh, 160px); }
+    #setup .side { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+    #setup .options { padding: 0; }
+    .start { height: 52px; }
+
+    #run { flex-direction: row; justify-content: space-between; }
+    #run .info { width: 110px; display: flex; flex-direction: column; gap: 8px; }
+    #run .phase { padding-top: 0; }
+    #seconds { font-size: min(78vh, calc((100vw - 300px) / (var(--n) * 0.62))); }
+    #run .middle { flex: 1; }
+    .controls { width: 110px; flex-direction: column; align-items: flex-end; gap: 20px; padding: 0; }
+    #confirm { align-items: center; }
+  }
+  @media (orientation: portrait) {
+    #run .info { display: contents; }
+    #setup .side { display: contents; }
+  }
+</style>
+</head>
+<body>
+
+<main id="setup" class="screen">
+  <section class="counter">
+    <div class="label">回数</div>
+    <div class="counter-row">
+      <button class="step" id="minus" aria-label="回数を減らす">
+        <svg width="22" height="22" viewBox="0 0 22 22"><path d="M4 11h14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>
+      </button>
+      <div id="rounds" aria-live="polite">8</div>
+      <button class="step" id="plus" aria-label="回数を増やす">
+        <svg width="22" height="22" viewBox="0 0 22 22"><path d="M4 11h14M11 4v14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </section>
+  <div class="side">
+    <section class="options">
+      <div class="chips">
+        <label class="chip"><i style="background: var(--work-dot)"></i><span id="workLabel">30秒</span>
+          <select id="workSel" aria-label="運動の秒数"></select></label>
+        <label class="chip"><i style="background: var(--rest-dot)"></i><span id="restLabel">10秒</span>
+          <select id="restSel" aria-label="休憩の秒数"></select></label>
+      </div>
+      <div class="total" id="total">合計 5:10</div>
+    </section>
+    <button class="start" id="start">スタート</button>
+  </div>
+</main>
+
+<main id="run" class="screen" hidden>
+  <div class="info">
+    <div class="phase" id="phase">運動</div>
+  </div>
+  <div class="middle">
+    <div id="seconds" role="timer">30</div>
+    <div class="round" id="round">1 / 8</div>
+  </div>
+  <div class="controls">
+    <button class="round-btn" id="pause" aria-label="一時停止">
+      <svg id="pauseIcon" width="26" height="26" viewBox="0 0 26 26"><rect x="6" y="4" width="5" height="18" rx="1.5" fill="#fff"/><rect x="15" y="4" width="5" height="18" rx="1.5" fill="#fff"/></svg>
+      <svg id="playIcon" width="26" height="26" viewBox="0 0 26 26" hidden><path d="M8 4.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 8 4.5z" fill="#fff"/></svg>
+    </button>
+    <button class="round-btn" id="stop" aria-label="中止">
+      <svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</main>
+
+<main id="done" class="screen" hidden>
+  <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M20 33l8 8 16-18" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h1>完了</h1>
+  <div class="summary" id="summary">8回 · 5:10</div>
+  <div class="hint">タップで戻る</div>
+</main>
+
+<div id="confirm" hidden>
+  <div class="sheet">
+    <div>
+      <p>タイマーを中止しますか</p>
+      <button class="danger" id="confirmStop">中止する</button>
+    </div>
+    <button class="cancel" id="confirmCancel">続ける</button>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
